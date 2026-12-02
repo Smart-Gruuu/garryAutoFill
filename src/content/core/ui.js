@@ -13,6 +13,7 @@
     failed: 'Could not set this one \u2014 please check',
     nodata: 'Required, but your profile has no answer',
     unknown: 'Required question the extension does not recognise',
+    acknowledged: 'Agreed for you (Acknowledgements in your profile) - review before submitting',
   };
 
   const marks = new Map();
@@ -203,7 +204,9 @@
     closePanel();
     lastRecords = records || [];
     const c = summary.counts || {};
-    const attentionRecs = lastRecords.filter((r) => r.status === 'skipped' || r.status === 'failed' || (r.required && (r.status === 'nodata' || r.status === 'unknown')));
+    const isAck = (r) => r.status === 'filled' && /^ack\./.test(r.key || '');
+    const attentionRecs = lastRecords.filter((r) => r.status === 'skipped' || r.status === 'failed' || isAck(r) || (r.required && (r.status === 'nodata' || r.status === 'unknown')));
+    const ackCount = attentionRecs.filter(isAck).length;
 
     const head = el('div', { class: 'hd' }, [
       el('span', { html: BOLT, style: 'width:16px;height:16px;display:inline-flex' }),
@@ -221,14 +224,16 @@
         el('div', { class: 'stats' }, [
           el('span', { class: 'chip ok', text: `${c.filled || 0} filled` }),
           el('span', { class: 'chip warn', text: `${attentionRecs.filter((r) => r.status === 'skipped').length} for you` }),
+          ackCount ? el('span', { class: 'chip', text: `${ackCount} agreed for you` }) : null,
           c.failed ? el('span', { class: 'chip bad', text: `${c.failed} failed` }) : null,
           c.kept ? el('span', { class: 'chip', text: `${c.kept} already set` }) : null,
         ]),
         attentionRecs.length
           ? el('div', { class: 'list' }, attentionRecs.map((r) => {
-            const why = r.status === 'failed' ? REASONS.failed : (REASONS[r.reason] || REASONS[r.status] || r.reason);
+            const why = r.status === 'failed' ? REASONS.failed : isAck(r) ? REASONS.acknowledged : (REASONS[r.reason] || REASONS[r.status] || r.reason);
+            const color = r.status === 'failed' ? COLORS.failed : isAck(r) ? COLORS.filled : COLORS.skipped;
             return el('button', { class: 'item', onclick: () => focusRecord(r) }, [
-              el('span', { class: 'l' }, [el('span', { class: 'dot', style: `background:${r.status === 'failed' ? COLORS.failed : COLORS.skipped}` }), document.createTextNode(r.label)]),
+              el('span', { class: 'l' }, [el('span', { class: 'dot', style: `background:${color}` }), document.createTextNode(r.label)]),
               el('span', { class: 'r', text: why }),
             ]);
           }))

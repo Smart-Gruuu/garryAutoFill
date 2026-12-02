@@ -1,6 +1,9 @@
 const assert = require('assert');
 const { loadPage, loadFixture } = require('./harness');
 
+// A pinned clock so "the day I apply" has one expected value in tests.
+const NOW = new Date(2026, 10, 17, 9, 30).getTime(); // 17 Nov 2026
+
 const WD_URL = 'https://bonterra.wd1.myworkdayjobs.com/en-US/bonterratech/job/Remote%2C-United-States/Senior-Software-Engineer_R2026-0310/apply/applyManually';
 
 test('workday: detects the adapter on myworkdayjobs hosts', async () => {
@@ -43,7 +46,7 @@ let wizard = null;
 async function filledWizard() {
   if (!wizard) {
     wizard = (async () => {
-      const page = await loadPage({ html: loadFixture('workday-wizard.html'), url: WD_URL });
+      const page = await loadPage({ html: loadFixture('workday-wizard.html'), url: WD_URL, now: NOW });
       const summary = await page.fill();
       return { page, summary };
     })();
@@ -117,6 +120,7 @@ test('workday: Application Questions — screening answered, essay left for the 
   assert.strictEqual(st['primaryQuestionnaire--q2'], 'No');
   assert.strictEqual(st['primaryQuestionnaire--q4'], 'Yes, I would consider relocating for this role');
   assert.strictEqual(byId(page, 'primaryQuestionnaire--q3').value, '');
+  assert.strictEqual(st['primaryQuestionnaire--q5'], '11/17/2026', 'earliest start date = the day you apply');
   assert.ok(summary.attention.some((a) => /Why are you interested/.test(a.label) && a.reason === 'essay'), JSON.stringify(summary.attention));
 });
 

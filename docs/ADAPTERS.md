@@ -47,10 +47,16 @@ Keys: `firstName middleName lastName preferredName fullName pronouns email confi
 addressLine1 addressLine2 city county state postalCode country location linkedin github twitter portfolio otherUrl resume coverLetterFile
 currentCompany currentTitle yearsExperience desiredSalary salaryCurrency noticePeriod availableStartDate workPreference
 authorizedToWork requireSponsorship authorizedNoSponsorship isCitizen citizenship over18 willingToRelocate willingToTravel previouslyEmployed
-relativesAtCompany hasReferral referrerName howDidYouHear driversLicense backgroundCheck securityClearance nonCompete smsConsent
-gender transgender sexualOrientation hispanicLatino race veteran disability highestEducation languages skills custom`
-and repeated `exp.{title,company,location,description,current,startMonth,startYear,endMonth,endYear,startDate,endDate}`,
+currentEmployee currentOrFormerEmployee currentlyEmployed governmentEmployment
+relativesAtCompany hasReferral referrerName howDidYouHear howDidYouHearDetail driversLicense backgroundCheck securityClearance nonCompete smsConsent reasonForLeaving
+gender transgender sexualOrientation hispanicLatino race veteran disability highestEducation languages skills custom`,
+`ack.{confidentiality,identity,background,privacy,truthful,everify,atwill}` (only returned when the user allows that kind
+in profile > Acknowledgements; the answer is "Yes")
+and repeated `exp.{title,company,location,description,current,reasonForLeaving,startMonth,startYear,endMonth,endYear,startDate,endDate}`,
 `edu.{school,degree,field,gpa,startMonth,startYear,endMonth,endYear,graduationYear,startDate,endDate}`.
+
+`howDidYouHearDetail` is set after classification by `classifier.linkFollowUps(fields)`: a "Please specify further" /
+"If other, please specify" field right after a `howDidYouHear` field gets that key and `field.followUpOf` (the source field).
 
 An answer is `{ value, query? }` — `value` is text/`'Yes'`/`'No'`/option-ish text, or a file record `{name,type,dataUrl}` with `file: true`.
 Pick options with `GAF.options.pick(optionTexts, value, key, { country })` — it understands yes/no phrasing, EEO decline variants,

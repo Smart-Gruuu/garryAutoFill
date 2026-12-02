@@ -11,6 +11,7 @@
   const YES_NO = ['', 'Yes', 'No'];
   const YES_NO_DECLINE = ['', 'Yes', 'No', 'Decline to answer'];
   const MONTHS = ['', '01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'];
+  const ACK = ['Agree for me', 'Leave for me'];
 
   /**
    * Declarative schema. The options page renders its form from this, and the
@@ -59,7 +60,15 @@
         { key: 'desiredSalary', label: 'Desired salary', help: 'Number only, e.g. 120000.' },
         { key: 'salaryCurrency', label: 'Salary currency', placeholder: 'USD' },
         { key: 'noticePeriod', label: 'Notice period', placeholder: '2 weeks' },
-        { key: 'availableStartDate', label: 'Earliest start date', type: 'date' },
+        {
+          key: 'startDateOption', label: 'Earliest start date', type: 'select',
+          options: ['The day I apply', 'A specific date'],
+          help: 'Most forms want a date you can actually start.',
+        },
+        {
+          key: 'availableStartDate', label: 'Specific start date', type: 'date',
+          help: 'Used only with "A specific date". A date in the past is replaced with the day you apply.',
+        },
         { key: 'workPreference', label: 'Work arrangement preference', type: 'select', options: ['', 'Remote', 'Hybrid', 'On-site', 'Flexible'] },
         { key: 'skills', label: 'Skills', type: 'textarea', help: 'Comma separated. Used only for fields that ask for a skills list.' },
         { key: 'languages', label: 'Languages spoken', help: 'Comma separated, e.g. English, Spanish.' },
@@ -73,8 +82,20 @@
         { key: 'over18', label: 'Are you 18 years or older?', type: 'select', options: YES_NO },
         { key: 'willingToRelocate', label: 'Willing to relocate?', type: 'select', options: YES_NO },
         { key: 'willingToTravel', label: 'Willing to travel?', type: 'select', options: YES_NO },
+        {
+          key: 'currentEmployee', label: 'Currently work for the company you apply to (or its subsidiaries)?', type: 'select', options: YES_NO,
+          help: 'For questions like "Do you currently work at CVS Health, Aetna... or any subsidiaries?". Usually "No".',
+        },
         { key: 'previouslyEmployed', label: 'Previously employed by the company you apply to?', type: 'select', options: YES_NO, help: 'Usually "No". Change per application if needed.' },
         { key: 'relativesAtCompany', label: 'Relatives / close contacts working at the company?', type: 'select', options: YES_NO },
+        {
+          key: 'govEmployment', label: 'Government employment (federal, state or local)', type: 'select', options: ['', 'Never', 'Currently', 'In the past'],
+          help: 'For questions like "Have you worked for a government agency in the past 2 years?"',
+        },
+        {
+          key: 'govEmploymentEnd', label: 'Government job ended', type: 'month',
+          help: 'Only with "In the past": the period in each question ("past 2 years", "last 12 months") is checked against this.',
+        },
         { key: 'driversLicense', label: "Valid driver's license?", type: 'select', options: YES_NO },
         { key: 'backgroundCheck', label: 'Willing to undergo a background check / drug test?', type: 'select', options: YES_NO },
         { key: 'securityClearance', label: 'Active security clearance', placeholder: 'None' },
@@ -84,8 +105,8 @@
     },
     {
       id: 'source', title: 'How did you hear about us', fields: [
-        { key: 'howDidYouHear', label: 'Default source', placeholder: 'LinkedIn', help: 'Matched against the options each site offers (LinkedIn, Indeed, Company website, Referral...).' },
-        { key: 'referrerName', label: 'Referrer name (if any)' },
+        { key: 'howDidYouHear', label: 'Default source', placeholder: 'LinkedIn', help: 'Matched against the options each site offers. A site that only lists kinds of source gets the closest one (LinkedIn -> Job Board or Social Media), and "Please specify further" gets this source.' },
+        { key: 'referrerName', label: 'Referrer name (if any)', help: 'Also used for "Please specify further" after "Employee Referral".' },
       ],
     },
     {
@@ -103,6 +124,20 @@
       ],
     },
     {
+      id: 'acknowledgements', title: 'Acknowledgements',
+      note: 'Many applications make you tick statements about the hiring process before you can submit. Choose which kinds the extension may agree to for you. '
+        + 'Signatures, marketing or text-message opt-ins, criminal-history statements and credit or consumer-report authorizations are always left for you.',
+      fields: [
+        { key: 'ackConfidentiality', label: 'Confidentiality / candidate NDA', type: 'select', options: ACK, help: 'e.g. "...agree to sign a Candidate Non-Disclosure Agreement if requested."' },
+        { key: 'ackIdentity', label: 'Identity verification check', type: 'select', options: ACK, help: 'e.g. "...contingent upon successful completion of an identity verification check."' },
+        { key: 'ackBackground', label: 'Background, reference or drug checks', type: 'select', options: ACK, help: 'e.g. "...conducts background checks only upon issuance of a written offer."' },
+        { key: 'ackPrivacy', label: 'Candidate privacy notice / use of my data for this application', type: 'select', options: ACK },
+        { key: 'ackTruthful', label: 'The information I give is true and complete', type: 'select', options: ACK },
+        { key: 'ackEVerify', label: 'The employer uses E-Verify', type: 'select', options: ACK },
+        { key: 'ackAtWill', label: 'Employment is at-will', type: 'select', options: ACK },
+      ],
+    },
+    {
       id: 'experience', title: 'Work experience', repeat: true, addLabel: 'Add position', fields: [
         { key: 'title', label: 'Job title' },
         { key: 'company', label: 'Company' },
@@ -112,6 +147,10 @@
         { key: 'endMonth', label: 'End month', type: 'select', options: MONTHS },
         { key: 'endYear', label: 'End year', type: 'number' },
         { key: 'current', label: 'I currently work here', type: 'checkbox' },
+        {
+          key: 'reasonForLeaving', label: 'Reason for leaving', placeholder: 'Resigned - new opportunity',
+          help: 'Used when a form asks why you left this role. Leave blank to answer that question yourself.',
+        },
         { key: 'description', label: 'Description', type: 'textarea' },
       ],
     },
@@ -138,6 +177,14 @@
   ];
 
   const DEFAULT_PROFILE = {
+    startDateOption: 'The day I apply',
+    ackConfidentiality: 'Agree for me',
+    ackIdentity: 'Agree for me',
+    ackBackground: 'Agree for me',
+    ackPrivacy: 'Leave for me',
+    ackTruthful: 'Leave for me',
+    ackEVerify: 'Leave for me',
+    ackAtWill: 'Leave for me',
     phoneCountryCode: '+1',
     phoneType: 'Mobile',
     country: 'United States',

@@ -132,6 +132,30 @@
       if (/flexible|any|open to all|no preference/.test(t)) return 'flexible';
       return null;
     },
+    /** Agreement to a hiring-process statement: "Yes", "I acknowledge", "I understand and agree" vs "No, I do not agree". */
+    ack(text) {
+      const t = GAF.util.normalize(text);
+      if (!t) return null;
+      if (/^(no|n)\b|\b(do not|don't|dont|cannot|can't|will not|won't|refuse to) (agree|acknowledge|accept|consent|understand|sign|comply|certify)|\bdisagree\b|\bdecline/.test(t)) return 'no';
+      if (DECLINE_RE.test(t)) return 'no';
+      if (/^(yes|y|ok|okay)\b|acknowledg|\bagree|\bunderstand|\bunderstood|\baccept|\bconsent|\bconfirm|\bcertify|\baware\b|\bi will\b/.test(t)) return 'yes';
+      return null;
+    },
+    /** Maps both a saved reason and a dropdown option ("Resigned", "Laid off", "Still employed") to one bucket. */
+    reasonForLeaving(text) {
+      const t = GAF.util.normalize(text);
+      if (!t) return null;
+      if (/still (employed|working|there|here)|currently (employed|working|there|here)|have not left|not left|present employer|current (employer|position|job|role)$|^n\/?a\b|^current$/.test(t)) return 'current';
+      if (/contract (ended|complete|expire|finish|was not renewed|not renewed)|end of (contract|assignment|project|term)|temporary (assignment|role|position)|seasonal|internship (ended|complete)|project (ended|complete)|fixed.term/.test(t)) return 'contract';
+      if (/laid ?off|lay ?off|redundan|reduction in force|\brif\b|downsiz|restructur|position (was )?eliminated|role (was )?eliminated|company (clos|shut|fold|went out)|budget cut|furlough/.test(t)) return 'laidoff';
+      if (/terminat|fired|dismissed|let go|for cause/.test(t)) return 'terminated';
+      if (/retire/.test(t)) return 'retired';
+      if (/relocat|moving|moved (to|for|away)/.test(t)) return 'relocation';
+      if (/school|study|studies|education|degree|university|college|graduate program|bootcamp/.test(t)) return 'education';
+      if (/family|health|medical|maternity|paternity|parental|caregiv|personal (leave|reasons|matters)|illness|sabbatical/.test(t)) return 'personal';
+      if (/resign|voluntar|\bquit\b|new (opportunity|opportunities|role|position|job|challenge|chapter)|better (opportunity|offer|role|position|fit)|career (growth|advancement|change|development|progression)|offered? (a |an |another )?(new |senior |better )?(role|position|job)|seeking|looking for|more (ownership|responsibility|growth|challenge|impact|scope)|growth|left to join|joined|pursue/.test(t)) return 'resigned';
+      return null;
+    },
     pronouns(text) {
       const t = GAF.util.normalize(text);
       if (DECLINE_RE.test(t)) return 'decline';
@@ -147,7 +171,11 @@
     highestEducation: 'degree', phoneType: 'phoneType', workPreference: 'workPreference', pronouns: 'pronouns',
     hispanicLatino: 'yesno', transgender: 'yesno', authorizedToWork: 'yesno', requireSponsorship: 'yesno', over18: 'yesno',
     willingToRelocate: 'yesno', willingToTravel: 'yesno', previouslyEmployed: 'yesno', relativesAtCompany: 'yesno',
+    currentEmployee: 'yesno', currentOrFormerEmployee: 'yesno', currentlyEmployed: 'yesno', governmentEmployment: 'yesno',
     driversLicense: 'yesno', backgroundCheck: 'yesno', nonCompete: 'yesno', smsConsent: 'yesno', 'exp.current': 'yesno',
+    reasonForLeaving: 'reasonForLeaving', 'exp.reasonForLeaving': 'reasonForLeaving',
+    'ack.confidentiality': 'ack', 'ack.identity': 'ack', 'ack.background': 'ack', 'ack.privacy': 'ack',
+    'ack.truthful': 'ack', 'ack.everify': 'ack', 'ack.atwill': 'ack',
     hasReferral: 'yesno',
   };
 
@@ -235,6 +263,67 @@
       (t.length <= 40 && /^(please )?(make a selection|select an? (option|value|item|one)|choose (an? )?(option|one|value)|no selection|not selected|none selected|pick (one|an option))$/.test(t));
   }
 
+  // ------------------------------------------------------------------------------------------
+  // "How did you hear about us?": specific sources, and the kinds of option a site may offer for them instead
+
+  const SOURCE_NAMES = [
+    ['linkedin', /\blinked ?in\b/], ['indeed', /\bindeed\b/], ['glassdoor', /\bglass ?door\b/], ['ziprecruiter', /\bzip ?recruiter\b/],
+    ['monster', /\bmonster\b/], ['careerbuilder', /\bcareer ?builder\b/], ['dice', /\bdice\b/], ['simplyhired', /\bsimply ?hired\b/],
+    ['wellfound', /\b(wellfound|angel ?list)\b/], ['builtin', /\bbuilt ?in\b/], ['handshake', /\bhandshake\b/], ['google', /\bgoogle\b/],
+    ['facebook', /\bfacebook\b/], ['instagram', /\binstagram\b/], ['twitter', /\btwitter\b|^x$/], ['tiktok', /\btik ?tok\b/],
+    ['youtube', /\byou ?tube\b/], ['reddit', /\breddit\b/],
+    ['companyWebsite', /\b(company|corporate|our|employer) (web ?site|site|careers? (site|page|portal)|page)\b|\bcareers? (site|page|portal|web ?site)\b/],
+    ['referral', /\breferr(al|ed)\b|\bword of mouth\b|\b(a )?friend\b/],
+    ['recruiter', /\brecruiter\b|\bhead ?hunter\b|\bstaffing\b|\bsearch firm\b|\b(recruiting|recruitment|placement|employment) agency\b/],
+    ['careerFair', /\b(career|job|hiring) (fair|event|expo)\b/],
+    ['campus', /\b(university|college|campus|career (center|services))\b/],
+  ];
+  const SOURCE_TYPES = {
+    jobBoard: /\bjob ?boards?\b|\b(job|jobs|employment|career) (site|website|web site|posting|listing|search (site|engine|website))s?\b|\bonline (job|ad|advert|posting|listing)|\bjob (ad|advert|advertisement)s?\b|\binternet (job|posting|ad)/,
+    social: /\bsocial (media|network|networking|site|platform)s?\b|\bsocial\b/,
+    search: /\b(search engine|internet search|web search|online search|google search)\b/,
+    internet: /\b(internet|online|web ?site|website|web)\b/,
+    companyWebsite: SOURCE_NAMES.find((x) => x[0] === 'companyWebsite')[1],
+    referral: /\breferr(al|ed)\b|\bword of mouth\b|\bfriend\b/,
+    recruiter: /\brecruiter\b|\bagency\b|\bhead ?hunter\b|\bstaffing\b|\bsearch firm\b/,
+    event: /\b(career|job|hiring) (fair|event|expo)s?\b|\bevents?\b|\bconference\b|\bmeetup\b/,
+    campus: /\b(campus|university|college|school)\b/,
+  };
+  const BOARD = ['jobBoard', 'internet'];
+  const SOCIAL = ['social', 'internet'];
+  const SOURCE_PREFS = {
+    linkedin: ['jobBoard', 'social', 'internet'], indeed: BOARD, glassdoor: BOARD, ziprecruiter: BOARD, monster: BOARD,
+    careerbuilder: BOARD, dice: BOARD, simplyhired: BOARD, wellfound: BOARD, builtin: BOARD, handshake: ['campus', 'jobBoard', 'internet'],
+    google: ['search', 'jobBoard', 'internet'], facebook: SOCIAL, instagram: SOCIAL, twitter: SOCIAL, tiktok: SOCIAL, youtube: SOCIAL, reddit: SOCIAL,
+    companyWebsite: ['companyWebsite', 'internet'], referral: ['referral'], recruiter: ['recruiter'], careerFair: ['event', 'campus'],
+    campus: ['campus', 'event'],
+  };
+
+  function sourceKey(text) {
+    const t = GAF.util.normalize(text);
+    const hit = t && SOURCE_NAMES.find((x) => x[1].test(t));
+    return hit ? hit[0] : null;
+  }
+
+  /** Option index for a source answer: the same source under another name, or the kind of source it is. */
+  function pickSource(valid, ans, key) {
+    const want = sourceKey(ans);
+    if (want) {
+      const same = valid.filter((x) => sourceKey(x.o) === want);
+      if (same.length) return same.sort((a, b) => similarity(b.o, ans) - similarity(a.o, ans))[0].i;
+    }
+    if (key !== 'howDidYouHear') return -1; // a follow-up ("Please specify further") names the source itself
+    const norm = (x) => GAF.util.normalize(x.o);
+    const types = want ? SOURCE_PREFS[want] || [] : Object.keys(SOURCE_TYPES).filter((t) => SOURCE_TYPES[t].test(GAF.util.normalize(ans)));
+    for (const type of types) {
+      const hits = valid.filter((x) => SOURCE_TYPES[type].test(norm(x)) &&
+        (type === 'companyWebsite' || !SOURCE_TYPES.companyWebsite.test(norm(x))) && // "Company website" is not "a website"
+        (type === 'internet' || type === 'social' || sourceKey(x.o) == null || sourceKey(x.o) === want));
+      if (hits.length) return hits.sort((a, b) => a.o.length - b.o.length)[0].i;
+    }
+    return -1;
+  }
+
   function monthIndex(v) {
     const s = simplify(v);
     const n = parseInt(s, 10);
@@ -277,6 +366,11 @@
           return hits[0].i;
         }
         if (want === 'decline') return -1; // don't guess a real answer when the user declined
+        if (want === 'no' && catName === 'yesno') {
+          // lists such as "Yes, federal / Yes, state or local / None of the above"
+          const none = valid.find((x) => /^(none|none of the above|not applicable|n\/a|neither)\b/.test(GAF.util.normalize(x.o)));
+          if (none) return none.i;
+        }
       }
     } else if (/^(yes|no)$/i.test(ans.trim())) {
       // unknown key but a yes/no answer - classify options
@@ -286,6 +380,10 @@
     }
 
     // 3) key-specific structures
+    if (key === 'howDidYouHear' || key === 'howDidYouHearDetail' || key === 'howDidYouHear:strict') {
+      const s = pickSource(valid, ans, key);
+      if (s >= 0) return s;
+    }
     if (key === 'country' || key === 'citizenship' || key === 'phoneCountry') {
       const want = countryKey(ans);
       const hits = valid.filter((x) => countryKey(x.o) === want);
@@ -328,7 +426,7 @@
     if (bestScore >= 0.6) return best;
 
     // 5) "Other" fallback for source questions
-    if (key === 'howDidYouHear') {
+    if (key === 'howDidYouHear' || key === 'howDidYouHearDetail') {
       const other = valid.find((x) => /^other\b/i.test(simplify(x.o)));
       if (other) return other.i;
     }
@@ -349,7 +447,7 @@
   }
 
   GAF.options = {
-    pick, pickMany, similarity, classifyYesNo, isPlaceholder, parseRange, pickNumeric, monthIndex, countryKey, stateVariants,
+    pick, pickMany, similarity, classifyYesNo, isPlaceholder, parseRange, pickNumeric, monthIndex, countryKey, stateVariants, sourceKey,
     US_STATES, COUNTRY_ALIASES, MONTH_NAMES, CATEGORY, KEY_CATEGORY, DECLINE_RE,
   };
 })();

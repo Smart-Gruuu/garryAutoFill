@@ -161,6 +161,7 @@
   questions.innerHTML += select('primaryQuestionnaire', 'q2', 'Will you now or in the future require sponsorship for employment visa status (e.g., H-1B visa status)?', ['Yes', 'No'], { legend: true });
   questions.innerHTML += '<div data-automation-id="formField-q3" data-fkit-id="primaryQuestionnaire--q3"><fieldset><legend><div><p><b>Why are you interested in working for Bonterra?</b></p></div></legend><textarea id="primaryQuestionnaire--q3"></textarea></fieldset></div>';
   questions.innerHTML += select('primaryQuestionnaire', 'q4', 'Would you consider relocating for this role?', ['I am local to where the job is posted', 'Yes, I would consider relocating for this role', 'No, I am not able to relocate for this role'], { legend: true });
+  questions.innerHTML += date('primaryQuestionnaire', 'q5', 'What is the earliest date you are available to start?', ['Month', 'Day', 'Year']);
   pages.appendChild(questions);
 
   var vol = h('<div data-automation-id="applyFlowVoluntaryDisclosuresPage"><h2>Voluntary Disclosures</h2></div>');

@@ -145,9 +145,15 @@ async function step(name, fn) {
           q1: window.__state['primaryQuestionnaire--q1'], q2: window.__state['primaryQuestionnaire--q2'], essay: v('primaryQuestionnaire--q3'),
           terms: document.querySelector('[id="termsAndConditions--acceptTermsAndAgreements"]').checked,
           sigName: v('selfIdentifiedDisabilityData--name'), next: window.__nextClicks, uploads: window.__uploads,
+          startDate: window.__state['primaryQuestionnaire--q5'],
         };
       });
+      // real browser, real clock: the start-date question must carry today's date
+      const d = new Date();
+      const pad = (n) => String(n).padStart(2, '0');
+      const todayUS = `${pad(d.getMonth() + 1)}/${pad(d.getDate())}/${d.getFullYear()}`;
       assert.deepStrictEqual(got, {
+        startDate: todayUS,
         first: 'Jordan', email: 'jordan.rivera@example.com', phone: '4155550134', state: 'California', phoneType: 'Mobile', source: 'LinkedIn',
         prevWorker: 'false', expCount: 2, exp0Title: 'Senior Software Engineer', exp1Company: 'Globex', exp0Start: '03/2021',
         q1: 'Yes', q2: 'No', essay: '', terms: false, sigName: '', next: 0, uploads: 1,

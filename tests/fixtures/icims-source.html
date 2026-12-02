@@ -1,0 +1,114 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Candidate Profile | iCIMS</title></head>
+<body>
+<!-- iCIMS "How did you hear about us?" + dependent "Please specify further" (both AJAX dropdown widgets).
+     The widget emulation is the same as icims-profile.html; the second list depends on the first. -->
+<div class="iCIMS_MainWrapper">
+<form id="profileForm" method="post" action="/jobs/4163/candidate/submit?in_iframe=1">
+  <div class="iCIMS_ProfileFormTable iCIMS_Table">
+    <div class="iCIMS_TableRow"><div class="iCIMS_InfoField"><label tabindex="-1" id="label_rcf3048" for="rcf3048">How did you hear about us?<span class="field-required">*</span></label></div>
+      <div class="iCIMS_InfoData"><select id="rcf3048" name="rcf3048" data-label="How did you hear about us?" class="iCIMS_Forms_Global iCIMS_Forms_Global_RCF form-control" icimsdropdown-enabled="1" icimsdropdown-ajax="1" icimsdropdown-search="0" aria-required="true"><option></option></select></div></div>
+    <div class="iCIMS_TableRow" id="row_rcf3049"><div class="iCIMS_InfoField"><label tabindex="-1" id="label_rcf3049" for="rcf3049">Please specify further<span class="field-required">*</span></label></div>
+      <div class="iCIMS_InfoData"><select id="rcf3049" name="rcf3049" data-label="Please specify further" data-ddd-parent-link="rcf3048" class="iCIMS_Forms_Global iCIMS_Forms_Global_RCF form-control" icimsdropdown-enabled="1" icimsdropdown-ajax="1" icimsdropdown-search="1" aria-required="true"><option></option></select></div></div>
+    <div class="iCIMS_TableRow"><div class="iCIMS_InfoField"><label tabindex="-1" id="label_rcf3050" for="rcf3050">Referrer name</label></div>
+      <div class="iCIMS_InfoData"><input type="text" id="rcf3050" name="rcf3050" class="iCIMS_Forms_Global form-control"></div></div>
+  </div>
+  <div class="iCIMS_TableRow"><input type="submit" id="cp_form_submit_i" class="iCIMS_PrimaryButton" name="profileButton" value="Submit Profile"></div>
+</form>
+</div>
+<script>
+(function () {
+  window.__changes = [];
+  window.__submitClicks = 0;
+  document.getElementById('cp_form_submit_i').addEventListener('click', function () { window.__submitClicks++; });
+  var SOURCES = window.__SOURCES || ['Company Website', 'Employee Referral', 'Job Board', 'Social Media', 'Recruiter', 'Career Fair', 'Other'];
+  var SPECIFY = window.__SPECIFY || {
+    'Job Board': ['Indeed', 'Glassdoor', 'LinkedIn', 'ZipRecruiter', 'Monster', 'Other Job Board'],
+    'Social Media': ['Facebook', 'Instagram', 'LinkedIn', 'Twitter/X'],
+    'Company Website': ['Careers Page', 'Job Alert Email'],
+    'Recruiter': ['Internal Recruiter', 'Agency Recruiter'],
+    'Career Fair': ['University Career Fair', 'Industry Event'],
+    'Other': ['Other']
+  };
+  var DATA = {
+    'rcf3048': function () { return SOURCES; },
+    'rcf3049': function () {
+      var c = document.getElementById('rcf3048');
+      var o = c.options[c.selectedIndex];
+      return (o && SPECIFY[o.textContent]) || [];
+    }
+  };
+  // ------------------------------------------------------------------ widget emulation
+  function el(tag, attrs, html) { var n = document.createElement(tag); for (var k in attrs) n.setAttribute(k, attrs[k]); if (html != null) n.innerHTML = html; return n; }
+  var PLACEHOLDER = '<span class="dropdown-placeholder">&#8212; Make a Selection &#8212;</span>';
+
+  Array.prototype.forEach.call(document.querySelectorAll('select[icimsdropdown-enabled="1"]'), function (list) {
+    var search = list.getAttribute('icimsdropdown-search') !== '0';
+    var open = false; var inputWord = ''; var timer = null; var words = [];
+    list.classList.add('dropdown-hide');
+    var fake = el('a', { id: list.id + '_icimsDropdown', 'class': 'dropdown-select', role: 'combobox', 'aria-expanded': 'false', tabindex: '0', 'aria-label': list.getAttribute('data-label') || '' });
+    var text = el('span', { id: list.id + '_fakeSelected_icimsDropdown', 'class': 'dropdown-text' }, PLACEHOLDER);
+    fake.appendChild(text);
+    list.parentNode.insertBefore(fake, list.nextSibling);
+    var container = el('div', { id: fake.id + '_ctnr', 'class': 'dropdown-container dropdown-invisible', 'aria-expanded': 'false' });
+    var box = el('input', { type: 'text', 'class': 'dropdown-search' + (search ? '' : ' dropdown-invisible'), role: 'combobox', placeholder: '— Type to Search —' });
+    if (!search) box.setAttribute('aria-hidden', 'true');
+    var ul = el('ul', { id: list.id + '_dropdown-results', role: 'listbox' });
+    container.appendChild(box); container.appendChild(ul);
+    fake.parentNode.insertBefore(container, fake.nextSibling);
+
+    function render(all) {
+      words = all.slice(0, 25);
+      ul.innerHTML = '';
+      words.forEach(function (w, i) {
+        ul.appendChild(el('li', { id: 'result-selectable_' + list.id + '_' + i, 'class': 'dropdown-result result-selectable', role: 'option', 'dropdown-index': String(i), title: w, 'aria-label': w }, w));
+      });
+    }
+    function load(q) {
+      setTimeout(function () {
+        var all = DATA[list.id]();
+        if (q) all = all.filter(function (w) { return w.toLowerCase().indexOf(q.toLowerCase()) >= 0; });
+        render(all);
+      }, 120);
+    }
+    function expand() { open = true; container.classList.remove('dropdown-invisible'); fake.setAttribute('aria-expanded', 'true'); inputWord = ''; box.value = ''; ul.innerHTML = ''; load(''); }
+    function collapse() { open = false; container.classList.add('dropdown-invisible'); fake.setAttribute('aria-expanded', 'false'); }
+
+    document.addEventListener('mousedown', function (e) {
+      var t = e.target;
+      if (t === fake || fake.contains(t)) { if (open) collapse(); else expand(); e.stopPropagation(); e.preventDefault(); }
+      else if (open && !container.contains(t)) collapse();
+    });
+    box.addEventListener('keyup', function () {
+      if (box.value === inputWord) return;
+      inputWord = box.value;
+      clearTimeout(timer);
+      timer = setTimeout(function () { load(inputWord); }, 500);
+    });
+    box.addEventListener('click', function (e) { e.stopPropagation(); });
+    ul.addEventListener('click', function (e) {
+      var li = e.target.closest('li.result-selectable');
+      if (!li) return;
+      var w = words[Number(li.getAttribute('dropdown-index'))];
+      text.innerHTML = w;
+      list.options.length = 0;
+      var opt = document.createElement('option');
+      opt.value = 'id-' + w; opt.textContent = w; opt.selected = true;
+      list.appendChild(opt);
+      list.selectedIndex = 0;
+      collapse();
+      if (typeof list.onchange === 'function') list.onchange();
+      // dependent dropdowns reset when their parent changes
+      Array.prototype.forEach.call(document.querySelectorAll('select[data-ddd-parent-link]'), function (child) {
+        if (list.id.indexOf(child.getAttribute('data-ddd-parent-link')) >= 0) {
+          child.options.length = 0; child.appendChild(document.createElement('option'));
+          document.getElementById(child.id + '_fakeSelected_icimsDropdown').innerHTML = PLACEHOLDER;
+        }
+      });
+      e.stopPropagation();
+    });
+  });
+})();
+</script>
+</body>
+</html>

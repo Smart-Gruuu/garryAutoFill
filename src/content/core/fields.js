@@ -46,8 +46,8 @@
   }
 
   function isSearchContext(el) {
-    // typeahead pickers inside form fields (Workday prompts) are not page search boxes
-    if (el.matches && el.matches('[data-uxi-widget-type="selectinput"], [role="combobox"]')) return false;
+    // typeahead pickers inside form fields (Workday prompts) are not page search boxes, and neither is a dropdown
+    if (el.matches && el.matches('[data-uxi-widget-type="selectinput"], [role="combobox"], select, textarea')) return false;
     if (D.closestComposed(el, '[role="search"], form[action*="search" i], [class*="search-bar" i], [class*="searchbar" i], [data-automation-id*="search" i]:not([data-automation-id="searchBox"])')) return true;
     const t = normalize((el.getAttribute('name') || '') + ' ' + (el.id || '') + ' ' + (el.getAttribute('placeholder') || '') + ' ' + (el.getAttribute('aria-label') || ''));
     return /^(q|query|keywords?|search)$|search (jobs|for|by|keyword|location)|job search|keyword/.test(t);

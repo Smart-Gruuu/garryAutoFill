@@ -50,6 +50,12 @@
       .trim();
   }
 
+  /** Current time. Tests set globalThis.__GAF_NOW__ to pin "today". */
+  function now() {
+    const t = globalThis.__GAF_NOW__;
+    return typeof t === 'number' ? t : Date.now();
+  }
+
   async function waitFor(fn, opts) {
     const { timeout = 3000, interval = 50 } = opts || {};
     const end = Date.now() + timeout;
@@ -96,7 +102,7 @@
     return Array.from(new Set(arr));
   }
 
-  GAF.util = { sleep, normalize, simplify, humanizeAttr, cleanLabel, waitFor, debounce, isTestEnv, cssEscape, escapeRegex, log, uniq };
+  GAF.util = { sleep, now, normalize, simplify, humanizeAttr, cleanLabel, waitFor, debounce, isTestEnv, cssEscape, escapeRegex, log, uniq };
 
   /** Adapters call this. Later registrations with the same id replace earlier ones. */
   GAF.registerAdapter = function registerAdapter(adapter) {

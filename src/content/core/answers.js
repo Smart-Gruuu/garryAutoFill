@@ -68,6 +68,100 @@
     return null;
   }
 
+  function todayParts() {
+    const d = new Date(GAF.util.now());
+    return { y: d.getFullYear(), m: d.getMonth() + 1, d: d.getDate() };
+  }
+
+  const dayNumber = (p) => p.y * 10000 + p.m * 100 + p.d;
+
+  /**
+   * The earliest start date to put on a form. "The day I apply" (the default) resolves at fill time,
+   * so a saved profile never offers a date that has already passed; a specific date in the past does the same.
+   */
+  function startDateParts(profile) {
+    const today = todayParts();
+    if (!/specific/i.test(String(profile.startDateOption || ''))) return today;
+    const chosen = parseIsoDate(profile.availableStartDate);
+    if (!chosen) return today;
+    return dayNumber(chosen) < dayNumber(today) ? today : chosen;
+  }
+
+  const NUMBER_WORDS = {
+    one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12,
+    fifteen: 15, eighteen: 18, twenty: 20, 'twenty-four': 24, 'twenty four': 24, thirty: 30, 'thirty-six': 36, 'thirty six': 36,
+  };
+  const MONTHS_RE = 'jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?';
+
+  /**
+   * How far back a question looks, in months: "in the past 2 years" -> 24, "within the last twelve (12) months" -> 12,
+   * "since January 2024" -> months from then until today. null = no period ("have you ever...").
+   */
+  function periodMonths(text) {
+    const t = normalize(text);
+    const today = todayParts();
+    let m = new RegExp('\\bsince (?:(' + MONTHS_RE + ')\\.? )?(\\d{4})\\b').exec(t);
+    if (m) {
+      const month = m[1] ? GAF.options.monthIndex(m[1]) + 1 : 1;
+      return Math.max(0, (today.y - +m[2]) * 12 + (today.m - month));
+    }
+    const num = '(\\d+|' + Object.keys(NUMBER_WORDS).sort((a, b) => b.length - a.length).join('|') + ')';
+    m = new RegExp('\\b(?:past|last|previous|preceding|prior|within(?: the)?(?: past| last)?)\\s+' + num + '\\s*(?:\\(\\d+\\)\\s*)?(years?|yrs?|months?|mos?)\\b').exec(t);
+    if (m) {
+      const n = /^\d+$/.test(m[1]) ? +m[1] : NUMBER_WORDS[m[1]];
+      return /^y/.test(m[2]) ? n * 12 : n;
+    }
+    if (/\b(past|last|previous|preceding|prior) (calendar )?year\b/.test(t)) return 12;
+    if (/\b(past|last|previous) month\b/.test(t)) return 1;
+    return null;
+  }
+
+  /** Yes/No for "Have you worked for a government ... in <period>?" from the profile's government employment. */
+  function governmentAnswer(p, questionText) {
+    const status = normalize(p.govEmployment);
+    if (!status) return null;
+    if (status === 'never') return 'No';
+    if (status === 'currently') return 'Yes';
+    const t = normalize(questionText);
+    // "Are you currently a government employee?" - a past job is a No
+    const currentOnly = /\b(currently|presently|now|current)\b/.test(t) &&
+      !/\b(ever|former|formerly|previously|past|prior|in the last|within|since|have you (been|worked|served)|or have|or were|were you)\b/.test(t);
+    if (currentOnly) return 'No';
+    const months = periodMonths(t);
+    if (months == null) return 'Yes'; // "have you ever..."
+    const end = parseIsoDate(p.govEmploymentEnd);
+    if (!end) return null; // period question but no end date saved: leave it to the user
+    const today = todayParts();
+    const monthsAgo = (today.y - end.y) * 12 + (today.m - end.m);
+    return monthsAgo <= months ? 'Yes' : 'No';
+  }
+
+  /** What a field currently shows: the chosen option, the checked radio or the typed text. */
+  function currentText(f) {
+    if (!f || !f.el) return '';
+    const el = f.el;
+    if (el.tagName === 'SELECT') {
+      const o = el.options[el.selectedIndex];
+      return o && o.value !== '' && !GAF.options.isPlaceholder(o.textContent) ? GAF.util.cleanLabel(o.textContent) : '';
+    }
+    const checked = (f.members || []).find((m) => m.checked || m.getAttribute('aria-checked') === 'true');
+    if (checked) return GAF.util.cleanLabel(GAF.dom.ownLabel(checked) || checked.value || '');
+    if (typeof el.value === 'string') return el.value;
+    return '';
+  }
+
+  /**
+   * "Please specify further" after "How did you hear about us?": the source itself (LinkedIn) when the question
+   * before took a kind of source ("Job Board"), or the referrer's name after "Employee Referral".
+   */
+  function sourceDetail(p, field, r) {
+    const src = String(p.howDidYouHear || '').trim();
+    const chosen = currentText(field.followUpOf);
+    const isReferral = (t) => GAF.options.sourceKey(t) === 'referral';
+    if (isReferral(chosen) || (!chosen && isReferral(src))) return p.referrerName ? r(p.referrerName) : null;
+    return src ? r(src, { query: src }) : null;
+  }
+
   function monthValue(field, month) {
     if (!month) return '';
     const m = parseInt(month, 10);
@@ -78,6 +172,17 @@
       return pad2(m);
     }
     return String(m); // option matcher understands numbers and month names
+  }
+
+  /**
+   * Why the candidate left a role. For a job they still hold, a list that offers "Still employed" (or similar)
+   * gets that instead of the reason text, which would otherwise read as though they had already left.
+   */
+  function reasonFor(entry, field) {
+    if (!entry || blank(entry.reasonForLeaving)) return '';
+    const stillHere = entry.current && Array.isArray(field.options) &&
+      field.options.some((o) => GAF.options.CATEGORY.reasonForLeaving(o) === 'current');
+    return stillHere ? 'Still employed' : entry.reasonForLeaving;
   }
 
   function phoneFor(field, p) {
@@ -132,6 +237,7 @@
         case 'company': return r(e.company, { query: e.company });
         case 'location': return r(e.location, { query: String(e.location || '').split(',')[0] });
         case 'description': return r(e.description);
+        case 'reasonForLeaving': return r(reasonFor(e, field));
         case 'current': return r(e.current ? 'Yes' : (field.kind === 'checkbox' ? null : 'No'));
         case 'startMonth': return r(monthValue(field, e.startMonth));
         case 'startYear': return r(e.startYear ? String(e.startYear) : '');
@@ -161,6 +267,9 @@
         default: return null;
       }
     }
+
+    // acknowledgements are only classified when the user allows them (classifier.classifyAck): agree
+    if (group === 'ack') return { value: 'Yes' };
 
     switch (key) {
       case 'firstName': return r(p.firstName);
@@ -198,13 +307,16 @@
         const cur = (p.experience || []).find((e) => e.current) || (p.experience || [])[0];
         return r(p.currentTitle || (cur && cur.title));
       }
+      case 'reasonForLeaving': {
+        const cur = (p.experience || []).find((e) => e.current) || (p.experience || [])[0];
+        return r(reasonFor(cur, field));
+      }
       case 'yearsExperience': return r(p.yearsExperience);
       case 'desiredSalary': return r(p.desiredSalary);
       case 'salaryCurrency': return r(p.salaryCurrency);
       case 'noticePeriod': return r(p.noticePeriod);
       case 'availableStartDate': {
-        const d = parseIsoDate(p.availableStartDate);
-        if (!d) return r(p.availableStartDate);
+        const d = startDateParts(p);
         if (field.kind === 'select' || field.kind === 'radio' || field.kind === 'combobox') return null; // option lists like "Immediately / 2 weeks" - leave to the user
         return r(formatDateFor(field, d));
       }
@@ -226,10 +338,25 @@
       case 'willingToRelocate': return r(yesNo(p.willingToRelocate));
       case 'willingToTravel': return r(yesNo(p.willingToTravel));
       case 'previouslyEmployed': return r(yesNo(p.previouslyEmployed));
+      case 'currentEmployee': return r(yesNo(p.currentEmployee));
+      case 'currentOrFormerEmployee': {
+        // "Are you a current or former employee of ...?": yes if either answer is yes
+        const cur = yesNo(p.currentEmployee); const prev = yesNo(p.previouslyEmployed);
+        if (cur === 'Yes' || prev === 'Yes') return r('Yes');
+        return cur === 'No' && prev === 'No' ? r('No') : null;
+      }
+      case 'currentlyEmployed': {
+        // employment status in general, not at this company
+        const exp = (p.experience || []).filter((e) => e && (e.title || e.company));
+        if (!exp.length) return null;
+        return r(exp.some((e) => e.current) ? 'Yes' : 'No');
+      }
+      case 'governmentEmployment': return r(governmentAnswer(p, [field.question, field.label].filter(Boolean).join(' ')));
       case 'relativesAtCompany': return r(yesNo(p.relativesAtCompany));
       case 'hasReferral': return r(p.referrerName ? 'Yes' : (blank(p.howDidYouHear) ? '' : 'No'));
       case 'referrerName': return r(p.referrerName);
       case 'howDidYouHear': return r(p.howDidYouHear, { query: p.howDidYouHear });
+      case 'howDidYouHearDetail': return sourceDetail(p, field, r);
       case 'driversLicense': return r(yesNo(p.driversLicense));
       case 'backgroundCheck': return r(yesNo(p.backgroundCheck));
       case 'securityClearance': return r(p.securityClearance);
@@ -240,7 +367,16 @@
       case 'sexualOrientation': return ctx.settings && ctx.settings.fillEEO === false ? null : r(p.sexualOrientation);
       case 'hispanicLatino': return ctx.settings && ctx.settings.fillEEO === false ? null : r(yesNo(p.hispanicLatino));
       case 'race': return ctx.settings && ctx.settings.fillEEO === false ? null : r(p.race);
-      case 'veteran': return ctx.settings && ctx.settings.fillEEO === false ? null : r(p.veteran);
+      case 'veteran': {
+        if (ctx.settings && ctx.settings.fillEEO === false) return null;
+        const q = normalize([field.question, field.label].filter(Boolean).join(' '));
+        if (/\b(served|serve|serving)\b/.test(q) && !/protected veteran|veteran status/.test(q)) {
+          // "Have you served in the military?": a protected veteran has served, but "not a protected veteran"
+          // does not mean never served, so that case is left to the user
+          return GAF.options.CATEGORY.veteran(p.veteran || '') === 'yes' ? r('Yes') : null;
+        }
+        return r(p.veteran);
+      }
       case 'disability': return ctx.settings && ctx.settings.fillEEO === false ? null : r(p.disability);
       case 'highestEducation': return r(highestDegree(p));
       case 'languages': return r(p.languages);
@@ -249,5 +385,5 @@
     }
   }
 
-  GAF.answers = { resolve, yesNo, formatDateFor, parseIsoDate, locationString, fullName, highestDegree, phoneFor, stateFor };
+  GAF.answers = { resolve, yesNo, formatDateFor, parseIsoDate, todayParts, startDateParts, locationString, fullName, highestDegree, phoneFor, stateFor, reasonFor, periodMonths, governmentAnswer, sourceDetail, currentText };
 })();

@@ -80,6 +80,7 @@ function installPolyfills(w) {
  * @param {object} [o.profile] defaults to tests/fixtures/profile.js
  * @param {object} [o.settings]
  * @param {object} [o.files]  defaults to a small fake resume
+ * @param {number} [o.now]    epoch ms used as "today" by the content scripts
  */
 async function loadPage(o) {
   const fixtures = require('./fixtures/profile');
@@ -94,6 +95,7 @@ async function loadPage(o) {
     pretendToBeVisual: true,
     beforeParse(w) {
       w.__GAF_TEST__ = true;
+      if (o.now != null) w.__GAF_NOW__ = o.now; // pins "today" for start-date tests
       w.__GAF_NO_BOOT__ = true;
       installPolyfills(w);
       w.chrome = chromeMock(store);

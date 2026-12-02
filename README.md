@@ -63,6 +63,65 @@ Turn off automatic filling in the popup or on the profile page (**Behaviour**) i
   first, then fills everything else after the reload. It never uploads the resume twice. The Login and Password boxes
   on new accounts are left for you.
 
+### "How did you hear about us?"
+
+Your **Default source** (for example *LinkedIn*) is matched against the site's options. If the list only has kinds of
+source, the closest kind is picked: LinkedIn goes to *Job Board*, then *Social Media*, then *Internet*; Indeed or
+Glassdoor go to *Job Board*; Google goes to *Search Engine*. *Other* is only used when nothing fits. When a
+follow-up such as iCIMS's **"Please specify further"** or "If other, please specify" appears, it gets the source itself
+(*LinkedIn*). After *Employee Referral* it gets your **Referrer name**, or stays for you if that is blank.
+
+### Employment-history questions
+
+- **"Do you currently work at CVS Health, Aetna… or any subsidiaries?"** uses *Currently work for the company you apply
+  to* (Eligibility). "Current **or** former employee" questions answer Yes if either that or *Previously employed* is
+  Yes. "Are you currently employed?" (anywhere) comes from your work experience.
+- **"Have you worked for the government in the past 2 years?"** uses *Government employment* (Never / Currently / In
+  the past) and *Government job ended*. The period in each question is read ("past 2 years", "within the last twelve
+  (12) months", "since January 2026", or "ever") and compared with when your government job ended, so the same profile
+  answers each question correctly. A list such as "Yes, federal / Yes, state or local / None of the above" gets
+  "None of the above" for a No. Questions about government *officials*, relatives, government *contractors* or military
+  service are left for you.
+
+### Acknowledgements
+
+Applications often require ticking statements about the hiring process, such as *"...agree to sign a Candidate
+Non-Disclosure Agreement if requested"*, *"...contingent upon successful completion of an identity verification
+check"* or *"...conducts background checks only upon issuance of a written offer"*. In **Acknowledgements** you choose
+which kinds the extension may agree to for you:
+
+| Kind | Default |
+|---|---|
+| Confidentiality / candidate NDA | Agree for me |
+| Identity verification check | Agree for me |
+| Background, reference or drug checks | Agree for me |
+| Candidate privacy notice / use of my data | Leave for me |
+| The information I give is true and complete | Leave for me |
+| The employer uses E-Verify | Leave for me |
+| Employment is at-will | Leave for me |
+
+It ticks the box, or picks "Yes" / "I acknowledge" when the site uses a dropdown or radio buttons. A statement that
+mixes several kinds is only agreed to when you allow all of them. Every statement it agreed to is listed in the results
+panel ("agreed for you") so you can review it before submitting.
+
+Never agreed to, whatever the settings: signatures and e-signatures, marketing / text-message / talent-community
+opt-ins, criminal-history statements, and authorizations for credit or consumer reports.
+
+### Reason for leaving
+
+Each position in **Work experience** has its own **Reason for leaving**, used when a form asks why you left that job —
+per role, or once for your current one. Dropdown versions ("Resigned / Laid off / Terminated / Contract ended") are
+matched from what you wrote, and a job you still hold gets "Still employed" when the list offers it. Leave the field
+blank and questions like "Why did you leave?" stay yours to answer.
+
+### Earliest start date
+
+**Earliest start date** defaults to **The day I apply**, so every application gets that day's real date, taken from your
+computer's clock when the form is filled — never a date you saved weeks ago. Each field gets the format it asks for
+(`2026-11-17`, `11/17/2026`, `17/11/2026`, or Workday's separate month/day/year boxes). Pick **A specific date** if you
+want a fixed day instead; if that day has already passed, the extension uses the day you apply rather than a date in the
+past. Dropdowns that offer choices such as "Immediately / 2 weeks / 1 month" are left for you.
+
 ### Custom answers
 
 In **Custom answers**, write rules for questions that keep coming up. A rule matches when the question contains all of

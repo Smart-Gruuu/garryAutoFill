@@ -54,8 +54,8 @@ const profile = {
   veteran: 'I am not a protected veteran',
   disability: 'No, I do not have a disability',
   experience: [
-    { title: 'Senior Software Engineer', company: 'Acme Robotics', location: 'San Francisco, CA', startMonth: '03', startYear: '2021', endMonth: '', endYear: '', current: true, description: 'Lead engineer for fleet software.' },
-    { title: 'Software Engineer', company: 'Globex', location: 'Oakland, CA', startMonth: '06', startYear: '2018', endMonth: '02', endYear: '2021', current: false, description: 'Built internal tools.' },
+    { title: 'Senior Software Engineer', company: 'Acme Robotics', location: 'San Francisco, CA', startMonth: '03', startYear: '2021', endMonth: '', endYear: '', current: true, reasonForLeaving: 'Seeking more ownership on a larger product', description: 'Lead engineer for fleet software.' },
+    { title: 'Software Engineer', company: 'Globex', location: 'Oakland, CA', startMonth: '06', startYear: '2018', endMonth: '02', endYear: '2021', current: false, reasonForLeaving: 'Offered a senior role at Acme Robotics', description: 'Built internal tools.' },
   ],
   education: [
     { school: 'University of California, Berkeley', degree: "Bachelor's", fieldOfStudy: 'Computer Science', gpa: '3.7', startMonth: '08', startYear: '2014', endMonth: '05', endYear: '2018' },

@@ -10,6 +10,7 @@
     failed: 'Could not fill \u2014 please check',
     nodata: 'Required, no answer in profile',
     unknown: 'Required, not recognised',
+    acknowledged: 'Agreed for you - review before submitting',
   };
 
   let tab = null;
@@ -51,6 +52,8 @@
     chips.appendChild(chip('warn', `${forYou} for you`));
     if (c.failed) chips.appendChild(chip('bad', `${c.failed} failed`));
     if (c.kept) chips.appendChild(chip('', `${c.kept} already set`));
+    const agreed = (res.attention || []).filter((a) => a.reason === 'acknowledged').length;
+    if (agreed) chips.appendChild(chip('', `${agreed} agreed for you`));
     (res.attention || []).slice(0, 40).forEach((a) => {
       const li = document.createElement('li');
       li.textContent = a.label;

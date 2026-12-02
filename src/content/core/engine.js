@@ -117,6 +117,10 @@
 
   function checkboxWant(f, value, key) {
     const k = GAF.options.KEY_CATEGORY[key];
+    if (k === 'ack') {
+      // the box itself is the statement; tick it unless its own text says "I do not agree"
+      return GAF.options.CATEGORY.ack(f.label || '') !== 'no';
+    }
     if (k === 'yesno' || key === 'custom') {
       const cls = GAF.options.classifyYesNo(String(value));
       if (cls === 'yes') {
@@ -212,6 +216,11 @@
       if (ctx.trigger === 'auto' && state.uploaded.has(upKey)) { rec.status = 'kept'; return rec; }
     }
 
+    // a follow-up list ("Please specify further") reloads its options once the question before it is answered
+    if (cls.via === 'follow-up' && f.kind === 'select') {
+      await GAF.util.waitFor(() => Array.from(f.el.options).some((o) => !GAF.options.isPlaceholder(o.textContent)), { timeout: 3000 });
+    }
+
     let ok;
     try {
       if (a && typeof a.fill === 'function') ok = await a.fill(f, ans, ctx);
@@ -237,6 +246,7 @@
       if (a && typeof a.classify === 'function') c = a.classify(f, ctx);
       f.classification = c || GAF.classifier.classify(f, ctx);
     }
+    GAF.classifier.linkFollowUps(fields);
     assignIndices(fields);
     return fields;
   }
@@ -244,9 +254,11 @@
   function summarize(ctx, ms) {
     const counts = { filled: 0, skipped: 0, failed: 0, nodata: 0, kept: 0, unknown: 0 };
     ctx.report.forEach((r) => { counts[r.status] = (counts[r.status] || 0) + 1; });
+    // statements agreed to on the user's behalf are listed too, so they can be reviewed before submitting
+    const acknowledged = (r) => r.status === 'filled' && /^ack\./.test(r.key || '');
     const attention = ctx.report
-      .filter((r) => r.status === 'skipped' || r.status === 'failed' || (r.required && (r.status === 'nodata' || r.status === 'unknown')))
-      .map((r) => ({ label: r.label, status: r.status, reason: r.reason || r.status, key: r.key }));
+      .filter((r) => r.status === 'skipped' || r.status === 'failed' || acknowledged(r) || (r.required && (r.status === 'nodata' || r.status === 'unknown')))
+      .map((r) => ({ label: r.label, status: r.status, reason: acknowledged(r) ? 'acknowledged' : (r.reason || r.status), key: r.key }));
     return {
       adapter: ctx.adapter ? ctx.adapter.name : 'Generic form',
       adapterId: ctx.adapter ? ctx.adapter.id : 'generic',

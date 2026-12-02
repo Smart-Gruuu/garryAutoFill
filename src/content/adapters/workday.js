@@ -677,10 +677,7 @@
           case 'edu.endYear':
           case 'edu.endDate':
           case 'edu.graduationYear': return edu && edu.endYear ? { value: { y: +edu.endYear, m: +edu.endMonth || 5 } } : null;
-          case 'availableStartDate': {
-            const d = GAF.answers.parseIsoDate(p.availableStartDate);
-            return d ? { value: d } : null;
-          }
+          case 'availableStartDate': return { value: GAF.answers.startDateParts(p) };
           default: return null;
         }
       }

@@ -62,6 +62,17 @@
 
   const yesNoOptions = (opts) => opts.filter((o) => GAF.options.classifyYesNo(o)).length >= 2;
 
+  const GOV_NOUN = '\\b(government|governmental|gov\'t|public sector|civil service|public (agency|agencies|entity|entities|body|bodies|employer|service)|'
+    + 'federal (agency|agencies|government|employee|employment|service|job|position)|state (agency|agencies|government|employee|employment)|'
+    + 'local (government|authority|authorities)|municipal(ity)?|city government|county government)\\b';
+  // needs both a government employer and a work verb ("Did you ever work for the government in the past 2 years?")
+  const GOV_WORK_RE = new RegExp('^(?=.*\\b(work|worked|working|employ\\w*|served|serving|jobs?|positions?)\\b)(?=.*' + GOV_NOUN + ')');
+  const GOV_NOT_RE = new RegExp(GOV_NOUN + '|relative|family|spouse|refer|know anyone|manager');
+  // "Have you worked for a government contractor?" is not "have you worked for this company before?"
+  const GOV_NOUN_RE = new RegExp(GOV_NOUN);
+
+  const REASON_LEAVING_RE =/\breasons? (for|you|of|why)?\s*(are you |you )?(leav|left|leaving|depart|separat|exit)|\bwhy (did|are) you (leav|left|leaving)|\bwhy (did|do) you (want to )?leave\b|\breason for (your )?(departure|separation|termination|resignation)\b|\bwhy are you (looking to )?leav|\bleaving (this|your|the) (job|role|position|company|employer)\b|\breason for leaving\b/;
+
   const RULES = [
     // --- identity
     { key: 'firstName', label: /\b(first|given|fore)[\s-]*name\b|^first$|\blegal first\b|^name \(first\)$/, attr: /\b(first ?name|given ?name|fname|forename|first)\b/, ac: ['given-name'], not: NAME_NOT, kinds: ['text', 'combobox'], maxLen: 60 },
@@ -119,10 +130,17 @@
     { key: 'over18', label: /\b(18|eighteen)\s*(years|yrs)?\b.*\b(age|old|older)\b|\bat least (18|eighteen)\b|\blegal (working )?age\b|\bover (the age of )?(18|eighteen)\b|\bage of (18|majority)\b|\bminimum age\b/, kinds: CHOICE.concat(['checkbox']), maxLen: 300 },
     { key: 'willingToRelocate', label: /\brelocat/, not: /assistance|package|benefit|expense|reimburs|cost|bonus|stipend/, kinds: CHOICE.concat(['checkbox']), maxLen: 300 },
     { key: 'willingToTravel', label: /\b(willing(ness)?|able|comfortable|open) (to )?(with )?travel\b|\btravel (up to|requirement|required)\b|\b\d+% travel\b/, not: /expense|reimburs|time|how much|what percent/, kinds: CHOICE.concat(['checkbox']), maxLen: 300 },
-    { key: 'previouslyEmployed', label: /\b(previously|ever|formerly|before|past)\b.*\b(employ(ed|ee)|work(ed)?)\b.*\b(for|at|by|with)\b|\b(current|former|previous|ex)[\s-]*(employee|worker|contractor|intern)\b|\bworked (here|for us|at this company) before\b|\bhave you (ever )?(been )?(employed|worked) (by|for|at|with)\b|\bare you (a |currently )?(an )?(current )?employee of\b|\brehire\b|\bcandidate is previous worker\b/, attr: /\b(previous ?worker|former ?employee|previously ?employed|candidate ?is ?previous ?worker)\b/, not: /\breferr|relative|family|how long|when|dates?\b|manager|reason|position|explain|name of/, kinds: CHOICE.concat(['checkbox']), maxLen: 300 },
+    // government employment (revolving-door / conflict-of-interest questions); answered per the period in the question
+    { key: 'governmentEmployment', label: GOV_WORK_RE, not: /\bofficials?\b|\bofficers?\b|relative|family|related to|spouse|domestic partner|military|armed forces|veteran|clearance|authori[sz]|sponsor|citizen|visa|contractor|vendor|lobby|which|what|name of|agency name|explain|describe|dates?\b/, kinds: CHOICE, maxLen: 400 },
+    // employee of the company you are applying to: "current or former" combines both answers
+    { key: 'currentOrFormerEmployee', label: /^(?=.*\b(current|currently|presently)\b)(?=.*\b(former|formerly|previous|previously|ever|past|prior)\b)(?=.*\b(work|worked|working|employ\w*|associate|team member)\b)/, not: GOV_NOT_RE, kinds: CHOICE.concat(['checkbox']), maxLen: 300 },
+    { key: 'currentEmployee', label: /^(?=.*\b(currently|presently|current)\b)(?=.*\b(work|working|employed|employee|associate|team member)\b)(?=.*\b(at|for|by|with|of)\b)/, not: /\b(former|formerly|previous|previously|ever|past|prior)\b|status|where|who|how long|notice|authori[sz]|sponsor|visa/, kinds: CHOICE, maxLen: 300, section: '!repeat', extraNot: GOV_NOT_RE },
+    { key: 'currentlyEmployed', label: /^(are you )?(currently|presently) (employed|working)\??$|\b(current )?employment status\b|\bare you (currently|presently) (employed|working)\??$/, kinds: CHOICE, maxLen: 80 },
+    { key: 'previouslyEmployed', label:/\b(previously|ever|formerly|before|past)\b.*\b(employ(ed|ee)|work(ed)?)\b.*\b(for|at|by|with)\b|\b(current|former|previous|ex)[\s-]*(employee|worker|contractor|intern)\b|\bworked (here|for us|at this company) before\b|\bhave you (ever )?(been )?(employed|worked) (by|for|at|with)\b|\bare you (a |currently )?(an )?(current )?employee of\b|\brehire\b|\bcandidate is previous worker\b/, attr: /\b(previous ?worker|former ?employee|previously ?employed|candidate ?is ?previous ?worker)\b/, not: /\breferr|relative|family|how long|when|dates?\b|manager|reason|position|explain|name of/, extraNot: GOV_NOUN_RE, kinds: CHOICE.concat(['checkbox']), maxLen: 300 },
     { key: 'relativesAtCompany', label: /\b(relative|family member|related to|relationship with|spouse|domestic partner)\b.*\b(employ|work|company|currently)\b|\bknow anyone (who works|at|currently)\b|\bfriends or (family|relatives)\b/, not: /name|explain|describe/, kinds: CHOICE.concat(['checkbox']), maxLen: 300 },
     { key: 'hasReferral', label: /\bwere you referred\b|\breferred by (a|an) (current )?(employee|team member|friend)\b|\bemployee referral\?$|\bdo you have a referral\b/, kinds: CHOICE.concat(['checkbox']), maxLen: 200 },
     { key: 'referrerName', label: /\b(referr(er|ing|al)('s)?|referred by|who referred you|name of (the )?(employee|person|individual) who referred)\b.*\b(name|by|who)\b|^referr(er|al) name$|^referred by$|\bemployee referral name\b/, attr: /\breferr(er|al) ?name\b|\breferred ?by\b/, not: /source|how did|\?$/, kinds: ['text'], maxLen: 120 },
+    { key: 'howDidYouHearDetail', attr: /\b(source|referral source|hear about us) ?(name|details?|specifics?|specify|other)\b/, label: /^(source|referral source) (name|details?|specifics?)$/, kinds: ['text', 'select', 'radio', 'combobox'], maxLen: 60 },
     { key: 'howDidYouHear', label: /\bhow did you (first )?(hear|find|learn|come across|discover|get to know)\b|\bwhere did you (hear|find|see|learn|discover)\b|\b(referral|application|lead|candidate|job|recruiting) source\b|^source$|\bhow were you referred\b|\bhow did this (job|position|opportunity) come to your attention\b/, attr: /\b(source|how ?did ?you ?hear|referral ?source|hear ?about)\b/, not: /open source|data source|source code|funding|power source/, kinds: ['text', 'select', 'radio', 'combobox', 'checkboxGroup'], maxLen: 200 },
     { key: 'driversLicense', label: /\bdriver'?s?\s*licen[cs]e\b|\bvalid licen[cs]e\b/, not: /number|state|expir|class|issu/, kinds: CHOICE.concat(['checkbox']), maxLen: 250 },
     { key: 'backgroundCheck', label: /\bbackground (check|screen|investigation)\b|\bdrug (test|screen)(ing)?\b/, not: /authori[sz]e|consent|i (agree|acknowledge|understand)|disclosure/, kinds: CHOICE, maxLen: 300 },
@@ -152,7 +170,8 @@
     { key: 'exp.title', label: /\b(job )?title\b|\bposition( title)?\b|\brole\b/, attr: /\b(job ?title|title|position)\b/, not: /description|responsibilit|company|employer|desired|applying/, kinds: ['text', 'combobox'], maxLen: 60, section: 'exp' },
     { key: 'exp.company', label: /\bcompany\b|\bemployer\b|\borgani[sz]ation\b/, attr: /\b(company|employer|organi[sz]ation)\b/, not: /title|description|website|address|phone/, kinds: ['text', 'combobox'], maxLen: 60, section: 'exp' },
     { key: 'exp.location', label: /\blocation\b|\bcity\b/, attr: /\blocation\b/, kinds: ['text', 'combobox'], maxLen: 60, section: 'exp' },
-    { key: 'exp.description', label: /\b(role |job |position )?description\b|\bresponsibilit|\bduties\b|\bachievements\b|\bsummary\b/, attr: /\b(description|responsibilities|duties)\b/, kinds: ['text', 'textarea'], maxLen: 80, section: 'exp' },
+    { key: 'exp.reasonForLeaving', label: REASON_LEAVING_RE, attr: /\b(reason ?(for )?(leaving|departure|separation)|leaving ?reason|separation ?reason)\b/, not: /applying|apply|interest|joining|want to (work|join)|gap\b/, kinds: ['text', 'textarea', 'select', 'combobox', 'radio'], maxLen: 160, section: 'exp' },
+    { key: 'exp.description', label:/\b(role |job |position )?description\b|\bresponsibilit|\bduties\b|\bachievements\b|\bsummary\b/, attr: /\b(description|responsibilities|duties)\b/, kinds: ['text', 'textarea'], maxLen: 80, section: 'exp' },
 
     // --- dates inside repeatable sections (exp or edu decided by section)
     { key: '$.startMonth', label: /\b(start|from|begin(ning)?)\b.*\bmonth\b|^month$/, attr: /\b(start ?date ?month|from ?month|start ?month|date ?section ?month)\b/, kinds: ['text', 'select', 'combobox'], maxLen: 40, section: 'repeat', dateRole: 'start' },
@@ -163,7 +182,9 @@
     { key: '$.endDate', label: /^(end|to|until)( date)?$|\bend date\b|\bdate (ended|to)\b|\bto date\b|\bcompletion date\b/, attr: /\b(end ?date|to ?date|date ?to)\b/, kinds: ['text', 'date', 'combobox'], maxLen: 40, section: 'repeat' },
 
     // --- misc
-    { key: 'languages', label: /\blanguages? (spoken|you speak|proficien)|^languages?$|\bwhat languages\b|\bforeign languages?\b/, attr: /\blanguages?\b/, kinds: ['text', 'combobox', 'checkboxGroup'], maxLen: 80 },
+    // asked once, outside any per-role section: it means the current / most recent job
+    { key: 'reasonForLeaving', label: REASON_LEAVING_RE, attr: /\b(reason ?(for )?(leaving|departure|separation)|leaving ?reason|separation ?reason)\b/, not: /applying|apply|interest|joining|want to (work|join)|gap\b/, kinds: ['text', 'textarea', 'select', 'combobox', 'radio'], maxLen: 160, section: '!repeat' },
+    { key: 'languages', label:/\blanguages? (spoken|you speak|proficien)|^languages?$|\bwhat languages\b|\bforeign languages?\b/, attr: /\blanguages?\b/, kinds: ['text', 'combobox', 'checkboxGroup'], maxLen: 80 },
     { key: 'skills', label: /^(key |technical |relevant )?skills?$|\blist (your|of) skills\b|\bskills (and|&) (expertise|technologies)\b/, attr: /\bskills?\b/, kinds: ['text', 'textarea', 'combobox'], maxLen: 60 },
   ];
 
@@ -194,6 +215,54 @@
     return normalize(field.kind === 'radio' || field.kind === 'checkboxGroup' || field.kind === 'ariaRadio' ? (field.question || field.label) : (field.label || field.question));
   }
 
+  // ---------------------------------------------------------------------------------------------
+  // Hiring-process acknowledgements ("I acknowledge ... agree to sign a Candidate NDA if requested")
+
+  const ACK_VERB_RE = /\b(acknowledg\w*|agree[sd]?|understand|understood|consent|accept|confirm|certify|attest|aware|recogni[sz]e)\b|\bby (applying|submitting|checking|clicking|proceeding|continuing)\b|\bwill (sign|comply|complete|submit to)\b/;
+
+  const ACK_CATEGORIES = [
+    { key: 'ack.confidentiality', profileKey: 'ackConfidentiality', re: /\bnon-?disclosure\b|\bnda\b|\bconfidential(ity)?\b/ },
+    { key: 'ack.identity', profileKey: 'ackIdentity', re: /\bidentity (verification|check|validation|confirmation|screening)|\bverif(y|ication of) (my|your|the candidate'?s?) identity\b|\bid (verification|check)\b|\bproof of identity\b/ },
+    { key: 'ack.background', profileKey: 'ackBackground', re: /\bbackground (check|screen|screening|investigation|verification)s?\b|\bdrug (test|testing|screen|screening)s?\b|\breference checks?\b|\bemployment (verification|history check)\b|\bpre-?employment (check|screen|screening)s?\b/ },
+    { key: 'ack.privacy', profileKey: 'ackPrivacy', re: /\bprivacy (notice|policy|statement|terms)\b|\b(candidate|applicant|recruitment|recruiting) (privacy|data)\b|\bdata protection\b|\bprocess(ing)? (of )?(my|your) personal (data|information)\b|\bgdpr\b/ },
+    { key: 'ack.truthful', profileKey: 'ackTruthful', re: /\b(true|accurate|correct),? (and|&) (complete|accurate|correct)\b|\btruthful\b|\bfalsif|\bmisrepresent/ },
+    { key: 'ack.everify', profileKey: 'ackEVerify', re: /\be-?verify\b/ },
+    { key: 'ack.atwill', profileKey: 'ackAtWill', re: /\bat-?will\b/ },
+  ];
+
+  /** Statements never agreed to on the user's behalf, whatever the settings say. */
+  const ACK_NEVER_RE = new RegExp([
+    '\\b(text messages?|sms|marketing|newsletters?|subscribe|job alerts?|promotional)\\b',
+    '\\btalent (community|network|pool)\\b', '\\bfuture (opportunities|openings|roles|jobs|positions)\\b', '\\bkeep me (informed|updated|posted)\\b',
+    '\\breceive (texts|emails|updates|communications|messages)\\b',
+    '\\b(convicted|conviction|felony|felonies|misdemeanou?r|arrested|pending charges)\\b', '\\bcriminal (record|history|offen[cs]e)',
+    '\\bconsumer reports?\\b', '\\binvestigative\\b', '\\bcredit (report|check|history)',
+    '\\be-?sign', '\\bsignature\\b',
+  ].join('|'));
+
+  const ACK_KINDS = ['checkbox', 'ariaCheckbox', 'checkboxGroup', 'select', 'radio', 'ariaRadio', 'combobox'];
+
+  function ackAllowed(profile, profileKey) {
+    let v = profile[profileKey];
+    if (v == null || v === '') {
+      const d = globalThis.GAF_SHARED && globalThis.GAF_SHARED.DEFAULT_PROFILE;
+      v = d ? d[profileKey] : '';
+    }
+    return /^agree/i.test(String(v || ''));
+  }
+
+  /**
+   * A tick-box (or Yes/No / "I acknowledge" choice) about the hiring process. Classified only when every topic the
+   * statement mentions is one the user allows; anything else stays a consent item for the user.
+   */
+  function classifyAck(field, fullText, profile) {
+    if (!ACK_KINDS.includes(field.kind)) return null;
+    if (!ACK_VERB_RE.test(fullText) || ACK_NEVER_RE.test(fullText)) return null;
+    const topics = ACK_CATEGORIES.filter((c) => c.re.test(fullText));
+    if (!topics.length || !topics.every((c) => ackAllowed(profile, c.profileKey))) return null;
+    return { key: topics[0].key, via: 'acknowledgement', topics: topics.map((c) => c.key) };
+  }
+
   /**
    * @param {object} field collected field descriptor (see fields.js)
    * @param {object} ctx { profile, settings }
@@ -213,7 +282,12 @@
       return { skip: 'sensitive', reason: 'account login - enter it yourself' };
     }
 
-    // 1) sensitive - never touched
+    // 1) hiring-process acknowledgements the user lets the extension agree to (profile > Acknowledgements).
+    //    Checked before the sensitive-data rule so "a criminal background check will be run" can still be acknowledged.
+    const ack = classifyAck(field, fullText, profile);
+    if (ack) return ack;
+
+    // 1b) sensitive - never touched
     if (SENSITIVE_RE.test(fullText) && !/\bpassport\b.*\b(country|citizenship)\b/.test(fullText)) return { skip: 'sensitive', reason: 'sensitive personal data' };
 
     // 2) consent / attestation / signatures
@@ -243,6 +317,7 @@
       if (rule.section === 'repeat' && !sec) continue;
       if (rule.section === '!repeat' && sec) continue;
       if (rule.not && rule.not.test(text)) continue;
+      if (rule.extraNot && rule.extraNot.test(text)) continue;
       if (rule.options && hasOptions && !rule.options(field.options)) continue;
       if (rule.options && !hasOptions && CHOICE.includes(kind) && kind !== 'combobox') continue;
 
@@ -261,7 +336,11 @@
       let key = best.key;
       if (key.startsWith('$.')) key = (sec === 'edu' ? 'edu.' : 'exp.') + key.slice(2);
       // essays win over weak/fuzzy matches (e.g. "Why do you want to relocate?" is not a yes/no)
-      if ((essayLike || longQuestion) && isFreeText && !['email', 'phone', 'linkedin', 'github', 'portfolio', 'desiredSalary', 'availableStartDate', 'referrerName', 'yearsExperience'].includes(key) && !(sec === 'exp' && key === 'exp.description')) {
+      // "Why did you leave?" reads like an essay, so it stays the user's to answer until they save a reason
+      const hasReason = (profile.experience || []).some((e) => e && String(e.reasonForLeaving || '').trim());
+      const essayExempt = ['email', 'phone', 'linkedin', 'github', 'portfolio', 'desiredSalary', 'availableStartDate', 'referrerName', 'yearsExperience']
+        .concat(hasReason ? ['exp.reasonForLeaving', 'reasonForLeaving'] : []);
+      if ((essayLike || longQuestion) && isFreeText && !essayExempt.includes(key) && !(sec === 'exp' && key === 'exp.description')) {
         return { skip: 'essay', reason: 'open-ended question \u2014 answer it yourself' };
       }
       if ((key === 'exp.title' || key === 'exp.company' || key === 'exp.location') && sec !== 'exp') return { skip: 'unknown', reason: 'no matching profile field' };
@@ -279,5 +358,36 @@
     return { skip: 'unknown', reason: 'no matching profile field' };
   }
 
-  GAF.classifier = { classify, RULES, ESSAY_RE, CONSENT_CHECK_RE, SIGNATURE_TEXT_RE, SENSITIVE_RE, EXP_SECTION, EDU_SECTION, sectionKind, customRuleMatches, textFor };
+  // ---------------------------------------------------------------------------------------------
+  // Follow-up questions: "Please specify further" right after "How did you hear about us?" (iCIMS and others)
+
+  const SOURCE_DETAIL_RE = /^(if [^?]{1,40}?[,:]? )?(please )?(specify|elaborate)\b|\bplease specify\b|\bspecify (further|source|below|here|the source)\b|^(please )?(provide|give|enter|list) (more |further |additional )?(details?|specifics|information)\b|^(source|referral source) (name|details?|specifics?|other)$|^(details?|specifics|other|other source|more details?)$|^which (one|job board|website|web site|site|social (media|network)( site| platform)?|platform|event|career fair|job fair|school|university|college|agency|publication|recruiter)\b|^name of (the )?(website|web site|site|job board|event|career fair|job fair|school|university|college|agency|publication|social media( site| platform)?|recruiter)\b/;
+  const FOLLOW_UP_KINDS = ['text', 'textarea', 'select', 'combobox', 'radio', 'ariaRadio'];
+  const BETWEEN_SOURCE_AND_DETAIL = ['referrerName', 'hasReferral'];
+
+  /** Marks "Please specify further" fields that directly follow a "How did you hear about us?" question. */
+  function linkFollowUps(fields) {
+    const ordered = fields.slice().sort((a, b) => (a.order || 0) - (b.order || 0));
+    for (let i = 1; i < ordered.length; i++) {
+      const f = ordered[i];
+      const c = f.classification || {};
+      const open = c.skip === 'unknown' || c.skip === 'essay' || (c.key === 'howDidYouHear' && c.via === 'attr') || c.key === 'howDidYouHearDetail';
+      if (!open || !FOLLOW_UP_KINDS.includes(f.kind)) continue;
+      const text = textFor(f);
+      if (c.key !== 'howDidYouHearDetail' && !(text && text.length <= 120 && SOURCE_DETAIL_RE.test(text))) continue;
+      let j = i - 1;
+      while (j > 0 && i - j < 3 && ordered[j].classification && BETWEEN_SOURCE_AND_DETAIL.includes(ordered[j].classification.key)) j--;
+      const prev = ordered[j];
+      if (!prev.classification || prev.classification.key !== 'howDidYouHear') continue;
+      f.followUpOf = prev;
+      f.classification = { key: 'howDidYouHearDetail', score: 8, via: 'follow-up' };
+    }
+    return fields;
+  }
+
+  GAF.classifier = {
+    linkFollowUps, SOURCE_DETAIL_RE,
+    classify, classifyAck, RULES, ACK_CATEGORIES, ESSAY_RE, CONSENT_CHECK_RE, SIGNATURE_TEXT_RE, SENSITIVE_RE,
+    EXP_SECTION, EDU_SECTION, sectionKind, customRuleMatches, textFor,
+  };
 })();
